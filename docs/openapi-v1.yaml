@@ -1,0 +1,544 @@
+openapi: 3.0.3
+info:
+  title: DocPilot API
+  version: 1.0.0
+  description: |
+    API contract for DocPilot v1.
+    Stack assumptions:
+    - FastAPI backend
+    - React frontend
+    - LangChain + Chroma retrieval
+    - DeepSeek generation
+    - Redis sessions
+    - MongoDB persistent chat history
+servers:
+  - url: https://api.docpilot.example.com
+    description: Production (HTTPS only)
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: health
+  - name: auth
+  - name: documents
+  - name: chat
+  - name: conversations
+
+paths:
+  /api/v1/health/live:
+    get:
+      tags: [health]
+      summary: Liveness check
+      operationId: getLive
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/health/ready:
+    get:
+      tags: [health]
+      summary: Readiness check
+      operationId: getReady
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Register a user
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Login and issue token
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      summary: Refresh token
+      operationId: refresh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Logout and invalidate session
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /api/v1/documents:
+    get:
+      tags: [documents]
+      summary: List user documents
+      operationId: listDocuments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Document list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/documents/upload:
+    post:
+      tags: [documents]
+      summary: Upload and index a document
+      operationId: uploadDocument
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Upload/index accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/documents/{document_id}:
+    get:
+      tags: [documents]
+      summary: Get one document
+      operationId: getDocument
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '200':
+          description: Document found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [documents]
+      summary: Delete a document and linked vectors
+      operationId: deleteDocument
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '200':
+          description: Document deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/documents/{document_id}/reindex:
+    post:
+      tags: [documents]
+      summary: Re-index a document
+      operationId: reindexDocument
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '200':
+          description: Re-index triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/chat/query:
+    post:
+      tags: [chat]
+      summary: Ask a question over indexed documents
+      operationId: queryChat
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatQueryRequest'
+      responses:
+        '200':
+          description: Chat answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatQueryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/conversations:
+    get:
+      tags: [conversations]
+      summary: List conversations
+      operationId: listConversations
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Conversation summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/conversations/{conversation_id}:
+    get:
+      tags: [conversations]
+      summary: Get one conversation with messages
+      operationId: getConversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: Conversation detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [conversations]
+      summary: Delete one conversation
+      operationId: deleteConversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: Conversation deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Document identifier
+
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Conversation identifier
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: live
+      required: [status]
+
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          example: securePassword123
+      required: [email, password]
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          example: securePassword123
+      required: [email, password]
+
+    TokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: bearer
+      required: [access_token, token_type]
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: deleted
+      required: [message]
+
+    DocumentItem:
+      type: object
+      properties:
+        document_id:
+          type: string
+          example: doc_1a2b3c4d
+        filename:
+          type: string
+          example: policy.pdf
+        status:
+          type: string
+          enum: [uploaded, processing, indexed, failed]
+          example: indexed
+      required: [document_id, filename, status]
+
+    ChatQueryRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          nullable: true
+          example: conv_1234abcd
+        query:
+          type: string
+          example: Summarize the key conclusions of this document.
+      required: [query]
+
+    Citation:
+      type: object
+      properties:
+        document_id:
+          type: string
+          example: doc_1a2b3c4d
+        chunk_id:
+          type: string
+          example: doc_1a2b3c4d_chunk_1
+        source:
+          type: string
+          example: policy.pdf#p3
+      required: [document_id, chunk_id, source]
+
+    ChatQueryResponse:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          example: conv_1234abcd
+        answer:
+          type: string
+          example: The document concludes that...
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+      required: [conversation_id, answer, citations]
+
+    ConversationSummary:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          example: conv_1234abcd
+        title:
+          type: string
+          example: New Conversation
+      required: [conversation_id]
+
+    ConversationMessage:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          example: conv_1234abcd
+        role:
+          type: string
+          enum: [user, assistant, system]
+          example: user
+        content:
+          type: string
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        created_at:
+          type: string
+          format: date-time
+      required: [conversation_id, role, content]
+
+    ConversationDetail:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          example: conv_1234abcd
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationMessage'
+      required: [conversation_id, messages]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: query must not be empty
+            details:
+              type: object
+              additionalProperties: true
+          required: [code, message]
+      required: [error]

@@ -1,0 +1,282 @@
+{
+    "family": "sampilot",
+    "containerDefinitions": [
+        {
+            "name": "mongo",
+            "image": "267083759307.dkr.ecr.us-east-1.amazonaws.com/sampilot/mongo:7",
+            "cpu": 1024,
+            "memory": 2048,
+            "memoryReservation": 2048,
+            "portMappings": [],
+            "essential": true,
+            "environment": [],
+            "environmentFiles": [],
+            "mountPoints": [
+                {
+                    "sourceVolume": "mongo-vol",
+                    "containerPath": "/data/db",
+                    "readOnly": false
+                }
+            ],
+            "volumesFrom": [],
+            "ulimits": [],
+            "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                    "awslogs-group": "/ecs/sampilot",
+                    "awslogs-create-group": "true",
+                    "awslogs-region": "us-east-1",
+                    "awslogs-stream-prefix": "ecs"
+                },
+                "secretOptions": []
+            },
+            "systemControls": []
+        },
+        {
+            "name": "redis",
+            "image": "267083759307.dkr.ecr.us-east-1.amazonaws.com/sampilot/redis:7",
+            "cpu": 512,
+            "memory": 1024,
+            "memoryReservation": 1024,
+            "portMappings": [],
+            "essential": true,
+            "environment": [],
+            "environmentFiles": [],
+            "mountPoints": [],
+            "volumesFrom": [],
+            "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                    "awslogs-group": "/ecs/sampilot",
+                    "awslogs-create-group": "true",
+                    "awslogs-region": "us-east-1",
+                    "awslogs-stream-prefix": "ecs"
+                },
+                "secretOptions": []
+            },
+            "systemControls": []
+        },
+        {
+            "name": "chroma",
+            "image": "267083759307.dkr.ecr.us-east-1.amazonaws.com/sampilot/chromadb:0.5.5",
+            "cpu": 1024,
+            "memory": 2048,
+            "memoryReservation": 2048,
+            "portMappings": [],
+            "essential": true,
+            "environment": [],
+            "environmentFiles": [],
+            "mountPoints": [
+                {
+                    "sourceVolume": "chroma-vol",
+                    "containerPath": "/chroma/chroma",
+                    "readOnly": false
+                }
+            ],
+            "volumesFrom": [],
+            "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                    "awslogs-group": "/ecs/sampilot",
+                    "awslogs-create-group": "true",
+                    "awslogs-region": "us-east-1",
+                    "awslogs-stream-prefix": "ecs"
+                },
+                "secretOptions": []
+            },
+            "systemControls": []
+        },
+        {
+            "name": "backend",
+            "image": "267083759307.dkr.ecr.us-east-1.amazonaws.com/sampilot/backend:0.0.4",
+            "cpu": 1024,
+            "memory": 2048,
+            "memoryReservation": 2048,
+            "portMappings": [
+                {
+                    "containerPort": 8005,
+                    "hostPort": 8005,
+                    "protocol": "tcp",
+                    "name": "backend-port",
+                    "appProtocol": "http"
+                }
+            ],
+            "essential": true,
+            "environment": [
+                {
+                    "name": "VOLCENGINE_BASE_URL",
+                    "value": "https://ark.cn-beijing.volces.com/api/v3"
+                },
+                {
+                    "name": "APP_ENV",
+                    "value": "development"
+                },
+                {
+                    "name": "https_proxy",
+                    "value": ""
+                },
+                {
+                    "name": "VOLCENGINE_TIMEOUT_SECONDS",
+                    "value": "45"
+                },
+                {
+                    "name": "APP_NAME",
+                    "value": "SamPilot"
+                },
+                {
+                    "name": "HTTP_PROXY",
+                    "value": ""
+                },
+                {
+                    "name": "VOLCENGINE_API_KEY",
+                    "value": "xxxxxxx-xxx-xxx-xxxx-xxxxx"
+                },
+                {
+                    "name": "VOLCENGINE_MODEL",
+                    "value": "ep-xxxxxxxx-xxxxxxxx"
+                },
+                {
+                    "name": "REDIS_PORT",
+                    "value": "6379"
+                },
+                {
+                    "name": "JWT_SECRET",
+                    "value": "change-me"
+                },
+                {
+                    "name": "USER_PASSWORD",
+                    "value": "password"
+                },
+                {
+                    "name": "HTTPS_PROXY",
+                    "value": ""
+                },
+                {
+                    "name": "CHROMA_PORT",
+                    "value": "8000"
+                },
+                {
+                    "name": "MONGODB_DB",
+                    "value": "sampilot"
+                },
+                {
+                    "name": "APP_DEBUG",
+                    "value": "true"
+                },
+                {
+                    "name": "APP_LOG_LEVEL",
+                    "value": "DEBUG"
+                },
+                {
+                    "name": "REDIS_HOST",
+                    "value": "redis"
+                },
+                {
+                    "name": "http_proxy",
+                    "value": ""
+                },
+                {
+                    "name": "CHROMA_HOST",
+                    "value": "127.0.01"
+                },
+                {
+                    "name": "VOLCENGINE_MAX_RETRIES",
+                    "value": "2"
+                },
+                {
+                    "name": "USER_NAME",
+                    "value": "test"
+                },
+                {
+                    "name": "CORS_ORIGINS",
+                    "value": "http://localhost:5173,http://localhost:8080"
+                },
+                {
+                    "name": "CHROMA_COLLECTION",
+                    "value": "sampilot_chunks"
+                },
+                {
+                    "name": "JWT_EXP_MINUTES",
+                    "value": "60"
+                },
+                {
+                    "name": "VOLCENGINE_RETRY_BACKOFF_SECONDS",
+                    "value": "1.0"
+                },
+                {
+                    "name": "MONGODB_URI",
+                    "value": "mongodb://127.0.0.1:27017"
+                }
+            ],
+            "environmentFiles": [],
+            "mountPoints": [],
+            "volumesFrom": [],
+            "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                    "awslogs-group": "/ecs/sampilot",
+                    "awslogs-create-group": "true",
+                    "awslogs-region": "us-east-1",
+                    "awslogs-stream-prefix": "ecs"
+                },
+                "secretOptions": []
+            },
+            "systemControls": []
+        },
+        {
+            "name": "frontend",
+            "image": "267083759307.dkr.ecr.us-east-1.amazonaws.com/sampilot/frontend:0.0.3",
+            "cpu": 512,
+            "memory": 1024,
+            "memoryReservation": 1024,
+            "portMappings": [
+                {
+                    "containerPort": 80,
+                    "hostPort": 80,
+                    "protocol": "tcp",
+                    "name": "frontend-port",
+                    "appProtocol": "http"
+                }
+            ],
+            "essential": true,
+            "environment": [],
+            "environmentFiles": [],
+            "mountPoints": [],
+            "volumesFrom": [],
+            "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                    "awslogs-group": "/ecs/sampilot",
+                    "awslogs-create-group": "true",
+                    "awslogs-region": "us-east-1",
+                    "awslogs-stream-prefix": "ecs"
+                },
+                "secretOptions": []
+            },
+            "systemControls": []
+        }
+    ],
+    "executionRoleArn": "arn:aws:iam::267083759307:role/ecsTaskExecutionRole",
+    "networkMode": "awsvpc",
+    "volumes": [
+        {
+            "name": "mongo-vol",
+            "host": {}
+        },
+        {
+            "name": "chroma-vol",
+            "host": {}
+        }
+    ],
+    "placementConstraints": [],
+    "requiresCompatibilities": [
+        "FARGATE"
+    ],
+    "cpu": "4096",
+    "memory": "8192",
+    "runtimePlatform": {
+        "cpuArchitecture": "X86_64",
+        "operatingSystemFamily": "LINUX"
+    },
+    "enableFaultInjection": false
+}
