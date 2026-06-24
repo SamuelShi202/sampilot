@@ -1,5 +1,5 @@
 param(
-  [string]$ProxyUrl = "http://x.x.x.x:8080",
+  [string]$ProxyUrl = "http://10.144.1.10:8080",
   [string]$NoProxy = "localhost,127.0.0.1,chroma,redis,mongo,backend,frontend"
 )
 

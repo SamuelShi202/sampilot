@@ -1,6 +1,7 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
-const LOCALHOST_API_BASE_URL = 'http://localhost:8080';
+const LOCALHOST_API_BASE_URL = 'http://localhost:8000';
 const TOKEN_KEY = 'docpilot_token';
+let onUnauthorized = null;
 
 function resolveApiBaseUrl() {
   if (typeof window !== 'undefined' && window.location?.hostname === 'localhost') {
@@ -30,6 +31,19 @@ export function clearAuthToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+export function setOnUnauthorized(handler) {
+  onUnauthorized = typeof handler === 'function' ? handler : null;
+}
+
+function handleUnauthorized(response) {
+  if (response.status !== 401) {
+    return false;
+  }
+  clearAuthToken();
+  onUnauthorized?.();
+  return true;
+}
+
 async function request(path, options = {}) {
   const headers = {
     ...(options.headers || {})
@@ -55,6 +69,10 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (handleUnauthorized(response)) {
+      throw new Error('Authentication required. Please login again.');
+    }
+
     let message = `Request failed: ${response.status}`;
     const responseText = await response.text();
     if (responseText) {
@@ -73,6 +91,14 @@ async function request(path, options = {}) {
 
 export async function healthCheck() {
   return request('/api/v1/health/live');
+}
+
+export async function listSkills() {
+  return request('/api/v1/skills');
+}
+
+export async function listTools() {
+  return request('/api/v1/tools');
 }
 
 export async function sendChat(query, conversationId) {
@@ -100,6 +126,73 @@ export async function sendChatStream(query, conversationId, onChunk) {
   });
 
   if (!response.ok || !response.body) {
+    if (handleUnauthorized(response)) {
+      throw new Error('Authentication required. Please login again.');
+    }
+    const text = await response.text();
+    throw new Error(text || `Request failed: ${response.status}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let conversationIdResult = conversationId || '';
+  let citations = [];
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line);
+      if (event.type === 'meta') {
+        conversationIdResult = event.conversation_id || conversationIdResult;
+      } else if (event.type === 'chunk') {
+        onChunk?.(event.delta || '');
+      } else if (event.type === 'done') {
+        conversationIdResult = event.conversation_id || conversationIdResult;
+        citations = event.citations || [];
+      }
+    }
+  }
+
+  return {
+    conversation_id: conversationIdResult,
+    citations
+  };
+}
+
+export async function sendChatStreamWithAttachment(query, conversationId, file, onChunk) {
+  const formData = new FormData();
+  formData.append('query', query);
+  if (conversationId) {
+    formData.append('conversation_id', conversationId);
+  }
+  if (file) {
+    formData.append('file', file);
+  }
+
+  const headers = {};
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
+  const url = buildApiUrl('/api/v1/chat/stream-with-attachment');
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: formData
+  });
+
+  if (!response.ok || !response.body) {
+    if (handleUnauthorized(response)) {
+      throw new Error('Authentication required. Please login again.');
+    }
     const text = await response.text();
     throw new Error(text || `Request failed: ${response.status}`);
   }

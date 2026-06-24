@@ -142,6 +142,110 @@ if ($token) {
             Add-Result -Name 'documents-delete' -Pass $false -Detail $_.Exception.Message
         }
     }
+
+    # Test chat stream with attachment (text-only first)
+    try {
+        $streamUrl = 'http://localhost:8000/api/v1/chat/stream'
+        $streamParams = New-Object System.Collections.Generic.List[string]
+        $streamParams.Add("query=What is this document about")
+        $streamParams.Add("conversation_id=$convId")
+        $streamQS = [System.String]::Join("&", $streamParams)
+        $streamUri = "$streamUrl`?$streamQS"
+        
+        $response = Invoke-WebRequest -Uri $streamUri -Method Get -Headers $headers -ErrorAction Stop
+        $streamContent = $response.Content
+        
+        $hasMetaEvent = $streamContent -match '"type"\s*:\s*"meta"'
+        $hasChunkEvent = $streamContent -match '"type"\s*:\s*"chunk"'
+        $hasDoneEvent = $streamContent -match '"type"\s*:\s*"done"'
+        
+        Add-Result -Name 'chat-stream-text-only' -Pass ($hasMetaEvent -and $hasChunkEvent -and $hasDoneEvent) -Detail "meta=$hasMetaEvent chunk=$hasChunkEvent done=$hasDoneEvent"
+    }
+    catch {
+        Add-Result -Name 'chat-stream-text-only' -Pass $false -Detail $_.Exception.Message
+    }
+
+    # Test chat stream with attachment (multipart POST with file)
+    try {
+        # Create a temporary test file
+        $testFile = Join-Path $env:TEMP "test-attachment.txt"
+        Set-Content -Path $testFile -Value "This is a test document for attachment testing."
+        
+        $streamWithAttachUrl = 'http://localhost:8000/api/v1/chat/stream-with-attachment'
+        $boundary = [System.Guid]::NewGuid().ToString()
+        
+        # Build multipart form data manually
+        $bodyLines = @()
+        $bodyLines += "--$boundary"
+        $bodyLines += 'Content-Disposition: form-data; name="query"'
+        $bodyLines += ""
+        $bodyLines += "Analyze this document"
+        $bodyLines += "--$boundary"
+        $bodyLines += "Content-Disposition: form-data; name=`"file`"; filename=`"test-attachment.txt`""
+        $bodyLines += "Content-Type: text/plain"
+        $bodyLines += ""
+        $bodyLines += (Get-Content -Path $testFile -Raw)
+        $bodyLines += "--$boundary--"
+        
+        $body = [System.String]::Join("`r`n", $bodyLines)
+        
+        $response = Invoke-WebRequest -Uri $streamWithAttachUrl -Method Post -Headers @{
+            Authorization = $headers['Authorization']
+            "Content-Type" = "multipart/form-data; boundary=$boundary"
+        } -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -ErrorAction Stop
+        
+        $streamContent = $response.Content
+        $hasMetaEvent = $streamContent -match '"type"\s*:\s*"meta"'
+        $hasChunkEvent = $streamContent -match '"type"\s*:\s*"chunk"'
+        $hasDoneEvent = $streamContent -match '"type"\s*:\s*"done"'
+        
+        Add-Result -Name 'chat-stream-with-attachment' -Pass ($hasMetaEvent -and $hasChunkEvent -and $hasDoneEvent) -Detail "meta=$hasMetaEvent chunk=$hasChunkEvent done=$hasDoneEvent"
+        
+        Remove-Item $testFile -Force -ErrorAction SilentlyContinue
+    }
+    catch {
+        Add-Result -Name 'chat-stream-with-attachment' -Pass $false -Detail $_.Exception.Message
+    }
+
+    # Test invalid attachment extension rejection
+    try {
+        $testFile = Join-Path $env:TEMP "test-invalid.exe"
+        Set-Content -Path $testFile -Value "Invalid file"
+        
+        $streamWithAttachUrl = 'http://localhost:8000/api/v1/chat/stream-with-attachment'
+        $boundary = [System.Guid]::NewGuid().ToString()
+        
+        $bodyLines = @()
+        $bodyLines += "--$boundary"
+        $bodyLines += 'Content-Disposition: form-data; name="query"'
+        $bodyLines += ""
+        $bodyLines += "Test"
+        $bodyLines += "--$boundary"
+        $bodyLines += "Content-Disposition: form-data; name=`"file`"; filename=`"test-invalid.exe`""
+        $bodyLines += "Content-Type: application/octet-stream"
+        $bodyLines += ""
+        $bodyLines += (Get-Content -Path $testFile -Raw)
+        $bodyLines += "--$boundary--"
+        
+        $body = [System.String]::Join("`r`n", $bodyLines)
+        
+        try {
+            Invoke-WebRequest -Uri $streamWithAttachUrl -Method Post -Headers @{
+                Authorization = $headers['Authorization']
+                "Content-Type" = "multipart/form-data; boundary=$boundary"
+            } -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -ErrorAction Stop | Out-Null
+            Add-Result -Name 'attachment-invalid-ext-rejection' -Pass $false -Detail "Expected 400 but got success"
+        }
+        catch {
+            $statusCode = $_.Exception.Response.StatusCode.Value__
+            Add-Result -Name 'attachment-invalid-ext-rejection' -Pass ($statusCode -eq 400) -Detail "Got status $statusCode"
+        }
+        
+        Remove-Item $testFile -Force -ErrorAction SilentlyContinue
+    }
+    catch {
+        Add-Result -Name 'attachment-invalid-ext-rejection' -Pass $false -Detail $_.Exception.Message
+    }
 }
 
 $results | Format-Table -AutoSize

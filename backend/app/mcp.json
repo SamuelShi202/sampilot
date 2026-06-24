@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "get_urls_from_pdf": {
+      "command": "/usr/local/bin/python",
+      "args": [
+        "/app/app/tools/mcptools/get_url_from_pdf.py"
+      ]
+    }
+  }
+}

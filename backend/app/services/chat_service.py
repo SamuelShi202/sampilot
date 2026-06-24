@@ -12,12 +12,25 @@ class ChatService:
         self.mongo = MongoClient()
         self.tool_agent = ToolAgentService()
 
-    def ask(self, user_id: str, conversation_id: str | None, query: str) -> dict:
+    def ask(
+        self,
+        user_id: str,
+        conversation_id: str | None,
+        query: str,
+        attached_file_path: str | None = None,
+        attached_file_name: str | None = None,
+    ) -> dict:
         self.logger.debug("ChatService.ask called", extra={"user_id": user_id, "conversation_id": conversation_id})
         conv_id = conversation_id or f"conv_{uuid4().hex[:8]}"
         result = self.tool_agent.try_handle(
             query=query,
-            context_metadata={"user_id": user_id, "conversation_id": conv_id, "top_k": 3},
+            context_metadata={
+                "user_id": user_id,
+                "conversation_id": conv_id,
+                "top_k": 3,
+                "attached_file_path": attached_file_path,
+                "attached_file_name": attached_file_name,
+            },
         )
         answer = result.get("answer", "")
         citations = result.get("citations", [])
@@ -33,12 +46,25 @@ class ChatService:
             "citations": citations,
         }
 
-    def ask_stream(self, user_id: str, conversation_id: str | None, query: str) -> dict:
+    def ask_stream(
+        self,
+        user_id: str,
+        conversation_id: str | None,
+        query: str,
+        attached_file_path: str | None = None,
+        attached_file_name: str | None = None,
+    ) -> dict:
         self.logger.debug("ChatService.ask_stream called", extra={"user_id": user_id, "conversation_id": conversation_id})
         conv_id = conversation_id or f"conv_{uuid4().hex[:8]}"
         result = self.tool_agent.try_handle_stream(
             query=query,
-            context_metadata={"user_id": user_id, "conversation_id": conv_id, "top_k": 3},
+            context_metadata={
+                "user_id": user_id,
+                "conversation_id": conv_id,
+                "top_k": 3,
+                "attached_file_path": attached_file_path,
+                "attached_file_name": attached_file_name,
+            },
         )
         citations = result.get("citations", [])
         stream = result.get("stream", [])

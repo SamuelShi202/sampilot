@@ -41,6 +41,28 @@ class VolcengineClient:
             f"Question:\n{query}"
         )
 
+    def generate_answer_stream(self, query: str, context: str, history: str = ""):
+        """Yield response tokens one by one using streaming mode."""
+        self.logger.debug("Volcengine generate_answer_stream called", extra={"query_len": len(query)})
+        if not settings.volcengine_api_key:
+            yield "Volcengine API key is not configured. This is a placeholder response."
+            return
+
+        prompt = self._build_prompt(query=query, context=context, history=history)
+        try:
+            llm = self._build_llm(streaming=True)
+            for chunk in llm.stream(prompt):
+                content = chunk.content
+                if isinstance(content, str) and content:
+                    yield content
+                elif isinstance(content, list):
+                    text = "".join(str(p) for p in content)
+                    if text:
+                        yield text
+        except Exception as exc:  # noqa: BLE001
+            self.logger.debug("Volcengine stream error", extra={"error": str(exc)})
+            yield f"Volcengine request failed: {exc}"
+
     def generate_answer(self, query: str, context: str, history: str = "") -> str:
         self.logger.debug("Volcengine generate_answer called", extra={"query_len": len(query), "context_len": len(context), "history_len": len(history)})
         if not settings.volcengine_api_key:

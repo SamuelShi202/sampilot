@@ -269,6 +269,79 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/chat/stream:
+    get:
+      tags: [chat]
+      summary: Stream chat response for text-only query
+      operationId: streamChat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          description: Chat query text
+        - name: conversation_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional conversation ID to continue session
+      responses:
+        '200':
+          description: NDJSON stream of chat response chunks
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/ChatStreamEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/chat/stream-with-attachment:
+    post:
+      tags: [chat]
+      summary: Stream chat response with optional file attachment
+      operationId: streamChatWithAttachment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                  description: Chat query text
+                conversation_id:
+                  type: string
+                  description: Optional conversation ID
+                file:
+                  type: string
+                  format: binary
+                  description: Optional file attachment (max 50MB, allowed extensions pdf,txt,doc,docx,md)
+              required:
+                - query
+      responses:
+        '200':
+          description: NDJSON stream of chat response chunks
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/ChatStreamEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: File size exceeds limit
+
   /api/v1/conversations:
     get:
       tags: [conversations]
@@ -524,6 +597,40 @@ components:
           items:
             $ref: '#/components/schemas/ConversationMessage'
       required: [conversation_id, messages]
+
+    ChatStreamEvent:
+      oneOf:
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [meta]
+            conversation_id:
+              type: string
+              example: conv_1234abcd
+          required: [type, conversation_id]
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [chunk]
+            delta:
+              type: string
+              example: "The document"
+          required: [type, delta]
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [done]
+            conversation_id:
+              type: string
+              example: conv_1234abcd
+            citations:
+              type: array
+              items:
+                $ref: '#/components/schemas/Citation'
+          required: [type, conversation_id, citations]
 
     ErrorResponse:
       type: object

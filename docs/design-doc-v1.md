@@ -165,7 +165,7 @@ Responsibilities:
 
 Implemented UI behaviors (latest):
 - Login page is shown before entering the main chat page.
-- Default login values are prefilled for demo use: xx.xxx@xx.com / xxx.
+- Default login values are prefilled for demo use: john.deo@qq.com / johndeo2026!.
 - Main page includes a top horizontal bar showing logged-in user identity.
 - Top bar actions include Logout and About.
 - About opens a dialog showing frontend version: 0.1.0.
@@ -503,3 +503,9 @@ Required backend env groups:
 - v1.8: Implemented backend LangChain tool agent scaffolding and tools (`current_gmt_time`, `current_weather`, `latest_hot_news`) and integrated tool-intent routing into chat query and stream paths.
 - v1.9: Added design requirements to expose RAG query as a LangChain-callable tool and to model all tools as startup-loaded skills via a unified registry.
 - v1.10: Implemented unified startup-loaded skills registry, added `rag_query` tool skill, integrated chat routing through skill invocation, and exposed skill-load diagnostics in `/api/v1/health/ready`.
+
+## 22. MCP Servers
+- 22-1: Create a MCP server in backend/mcptools/get_url_from_pdf.py, it has the following functions:
+  - 22-1-a: function get_urls(file_path:str) -> Dict(strUrl, available: boolean)
+  - 22-1-b: urls includes text urls http or https, also includes these hyperlinks.
+  - 22-1-b: after getting all the URLs, validate whether URL is network avaialbe or not, and set the avaialbe as boolean and in the return dict.

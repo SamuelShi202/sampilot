@@ -36,5 +36,9 @@ class Settings(BaseSettings):
     user_name: str = ""
     user_password: str = ""
 
+    # Attachment settings for chat (ephemeral POC storage)
+    attachment_max_size_mb: int = 50
+    attachment_allowed_extensions: str = "pdf,txt,doc,docx,md"
+
 
 settings = Settings()

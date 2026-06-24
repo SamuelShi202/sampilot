@@ -6,6 +6,56 @@
   --color-surface: #ffffff;
   --color-border: #d6e4ff;
   --color-text: #112244;
+  --color-bg-gradient: radial-gradient(circle at top right, #d8e7ff 0%, #f4f8ff 45%, #ffffff 100%);
+  --color-elevated-shadow: 0 12px 30px rgba(0, 36, 100, 0.1);
+  --color-danger: #b00020;
+  --color-sidebar-gradient-start: #0048cc;
+  --color-sidebar-overlay-border: rgba(255, 255, 255, 0.25);
+  --color-sidebar-overlay-bg: rgba(255, 255, 255, 0.18);
+  --color-sidebar-overlay-bg-active: rgba(255, 255, 255, 0.22);
+  --color-sidebar-overlay-bg-hover: rgba(255, 255, 255, 0.24);
+  --color-sidebar-delete-border: rgba(255, 255, 255, 0.45);
+  --color-sidebar-delete-bg: rgba(255, 255, 255, 0.12);
+  --color-sidebar-item-text: #ffffff;
+  --color-soft-surface: #eef4ff;
+  --color-soft-surface-hover: #dce9ff;
+  --color-muted: #999999;
+  --color-muted-strong: #666666;
+  --color-danger-hover: #d32f2f;
+  --color-badge-bg: #234a85;
+  --color-badge-text: #ffffff;
+  --color-thinking: #3e5d92;
+  --color-backdrop: rgba(0, 20, 60, 0.35);
+}
+
+:root[data-theme='dark'] {
+  --color-primary: #4f8bff;
+  --color-primary-hover: #6b9cff;
+  --color-primary-contrast: #04111f;
+  --color-bg: #0e1116;
+  --color-surface: #161b22;
+  --color-border: #2d3643;
+  --color-text: #e6edf7;
+  --color-bg-gradient: radial-gradient(circle at top right, #1b2432 0%, #10141b 45%, #0b0f14 100%);
+  --color-elevated-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  --color-danger: #ff7f92;
+  --color-sidebar-gradient-start: #090b0f;
+  --color-sidebar-overlay-border: rgba(237, 245, 255, 0.24);
+  --color-sidebar-overlay-bg: rgba(237, 245, 255, 0.14);
+  --color-sidebar-overlay-bg-active: rgba(237, 245, 255, 0.2);
+  --color-sidebar-overlay-bg-hover: rgba(237, 245, 255, 0.24);
+  --color-sidebar-delete-border: rgba(237, 245, 255, 0.4);
+  --color-sidebar-delete-bg: rgba(237, 245, 255, 0.12);
+  --color-sidebar-item-text: #edf5ff;
+  --color-soft-surface: #202834;
+  --color-soft-surface-hover: #273244;
+  --color-muted: #a5b0c2;
+  --color-muted-strong: #c0cbdb;
+  --color-danger-hover: #ff9daf;
+  --color-badge-bg: #2d5daa;
+  --color-badge-text: #edf5ff;
+  --color-thinking: #b7c8e6;
+  --color-backdrop: rgba(3, 6, 10, 0.72);
 }
 
 * {
@@ -16,7 +66,8 @@ body {
   margin: 0;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   color: var(--color-text);
-  background: radial-gradient(circle at top right, #d8e7ff 0%, #f4f8ff 45%, #ffffff 100%);
+  background: var(--color-bg-gradient);
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .auth-shell {
@@ -33,7 +84,7 @@ body {
   background: var(--color-surface);
   border-radius: 14px;
   padding: 24px;
-  box-shadow: 0 12px 30px rgba(0, 36, 100, 0.1);
+  box-shadow: var(--color-elevated-shadow);
 }
 
 .auth-form {
@@ -51,7 +102,7 @@ body {
 .auth-switch button {
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-text);
   padding: 8px 10px;
   cursor: pointer;
@@ -90,7 +141,7 @@ body {
 }
 
 .auth-error {
-  color: #b00020;
+  color: var(--color-danger);
   font-size: 14px;
 }
 
@@ -102,7 +153,7 @@ body {
 }
 
 .sidebar {
-  background: linear-gradient(180deg, #0048cc 0%, var(--color-primary) 100%);
+  background: linear-gradient(180deg, var(--color-sidebar-gradient-start) 0%, var(--color-primary) 100%);
   color: var(--color-primary-contrast);
   padding: 20px;
   overflow-y: auto;
@@ -128,11 +179,11 @@ body {
 .conversation-item {
   width: 100%;
   text-align: left;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--color-sidebar-overlay-border);
   border-radius: 8px;
   padding: 8px 10px;
   background: transparent;
-  color: #fff;
+  color: var(--color-sidebar-item-text);
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -140,7 +191,7 @@ body {
 }
 
 .conversation-item.active {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--color-sidebar-overlay-bg-active);
 }
 
 .conversation-item:disabled {
@@ -169,10 +220,10 @@ body {
 .session-delete {
   width: 28px;
   height: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  border: 1px solid var(--color-sidebar-delete-border);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: var(--color-sidebar-delete-bg);
+  color: var(--color-sidebar-item-text);
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
@@ -186,7 +237,7 @@ body {
 }
 
 .session-delete:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--color-sidebar-overlay-bg-hover);
 }
 
 .session-delete:disabled {
@@ -197,16 +248,16 @@ body {
 .nav-item {
   width: 100%;
   text-align: left;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--color-sidebar-overlay-border);
   border-radius: 8px;
   padding: 8px 10px;
-  color: #fff;
+  color: var(--color-sidebar-item-text);
   background: transparent;
   cursor: pointer;
 }
 
 .nav-item.active {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--color-sidebar-overlay-bg);
 }
 
 .upload-form {
@@ -263,7 +314,7 @@ body {
 }
 
 .doc-table th {
-  background: #eef4ff;
+  background: var(--color-soft-surface);
 }
 
 .doc-table td button {
@@ -313,8 +364,8 @@ body {
   height: 34px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #eef4ff;
-  color: #234a85;
+  background: var(--color-soft-surface);
+  color: var(--color-badge-bg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -322,7 +373,7 @@ body {
 }
 
 .new-session-icon-btn:hover {
-  background: #dce9ff;
+  background: var(--color-soft-surface-hover);
 }
 
 .new-session-icon-btn:disabled {
@@ -341,8 +392,8 @@ body {
   top: 50%;
   transform: translateY(-50%);
   font-size: 12px;
-  color: #fff;
-  background: #234a85;
+  color: var(--color-badge-text);
+  background: var(--color-badge-bg);
   border-radius: 6px;
   padding: 4px 8px;
   opacity: 0;
@@ -387,7 +438,7 @@ body {
 
 .message.assistant {
   align-self: flex-start;
-  background: #eef4ff;
+  background: var(--color-soft-surface);
   border: 1px solid var(--color-border);
   color: var(--color-text);
   border-bottom-left-radius: 6px;
@@ -396,7 +447,7 @@ body {
 .thinking {
   display: inline-flex;
   align-items: center;
-  color: #3e5d92;
+  color: var(--color-thinking);
 }
 
 .composer {
@@ -406,14 +457,85 @@ body {
   align-items: end;
 }
 
-.composer textarea {
+.composer-input-area {
+  display: grid;
+  gap: 8px;
+}
+
+.composer-input-wrapper {
+  position: relative;
+}
+
+.composer-input-wrapper textarea {
   min-height: 74px;
+  width: 100%;
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 10px 36px 42px 12px;
   font-size: 15px;
   resize: vertical;
   background: var(--color-surface);
+  transition: border-color 0.2s, background 0.2s;
+  box-sizing: border-box;
+}
+
+.composer-input-wrapper.dragging-over textarea {
+  border-color: var(--color-primary);
+  background: var(--color-soft-surface);
+  border-style: dashed;
+}
+
+.composer-attach-btn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--color-muted);
+  transition: color 0.15s;
+  user-select: none;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.composer-attach-btn:hover {
+  color: var(--color-primary);
+}
+
+.composer-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-soft-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  max-width: 100%;
+}
+
+.composer-attachment-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 250px;
+}
+
+.chip-remove-btn {
+  background: none;
+  border: none;
+  color: var(--color-muted-strong);
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.chip-remove-btn:hover {
+  color: var(--color-danger-hover);
 }
 
 .composer button {
@@ -432,6 +554,102 @@ body {
 .composer button:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+.composer .composer-attach-btn {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  color: var(--color-muted);
+  background: none;
+}
+
+.composer .composer-attach-btn:hover {
+  background: none;
+  color: var(--color-primary);
+}
+
+.composer-tools-bar {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.composer .composer-menu-btn {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding: 3px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-soft-surface);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.composer .composer-menu-btn:hover,
+.composer .composer-menu-btn.active {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.composer-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 320px;
+  max-width: 80vw;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  padding: 6px;
+  z-index: 20;
+}
+
+.composer-popover-status {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--color-muted-strong);
+}
+
+.composer-popover-status.error {
+  color: var(--color-danger-hover);
+}
+
+.composer .composer-popover-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.composer .composer-popover-item:hover {
+  background: var(--color-soft-surface);
+}
+
+.composer-popover-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.composer-popover-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-muted-strong);
 }
 
 .top-bar {
@@ -467,6 +685,21 @@ body {
 
 .top-bar-right button:hover {
   background: var(--color-primary-hover);
+}
+
+.theme-toggle-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-toggle-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
 }
 
 .chat-form {
@@ -509,7 +742,7 @@ body {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 20, 60, 0.35);
+  background: var(--color-backdrop);
   display: grid;
   place-items: center;
   padding: 20px;
@@ -541,4 +774,15 @@ body {
   .app-shell {
     grid-template-columns: 1fr;
   }
+}
+
+button,
+input,
+textarea,
+.answer-block,
+.messages-list,
+.top-bar,
+.modal-card,
+.auth-card {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }

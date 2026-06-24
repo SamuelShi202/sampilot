@@ -1,7 +1,9 @@
+import asyncio
 import json
 import logging
 import threading
 from queue import Empty, Queue
+from threading import Lock
 from collections.abc import Iterator
 from typing import Any
 
@@ -15,7 +17,13 @@ from app.core.config import settings
 from app.integrations.volcengine_client import VolcengineClient
 from app.integrations.mongo_client import MongoClient
 from app.services.skills_registry import skills_registry
+from app.services.mcp_tools_load_execute import get_cached_mcp_tools, load_mcp_tools
 
+from app.tools.datetime_tool import get_current_gmt_time
+from app.tools.weather_tool import get_weather_report
+from app.tools.news_tool import get_latest_hot_news
+from app.tools.rag_tool import run_rag_query
+from app.services.skills_registry import load_skill
 
 class ToolAgentService:
     def __init__(self) -> None:
@@ -24,6 +32,55 @@ class ToolAgentService:
         self.mongo = MongoClient()
         if not skills_registry.skills:
             skills_registry.load_skills()
+        
+        # Load MCP tools on initialization (cached after first load)
+        self._mcp_tools = {}
+        self._mcp_load_lock = Lock()
+        self._load_mcp_tools_sync()
+
+    def _load_mcp_tools_sync(self) -> None:
+        """Load MCP tools synchronously by running the async loader in a new event loop."""
+        with self._mcp_load_lock:
+            try:
+                cached_tools = get_cached_mcp_tools()
+                if cached_tools:
+                    self._mcp_tools = cached_tools
+                    self.logger.debug("Using cached MCP tools", extra={"tool_count": len(self._mcp_tools)})
+                    return
+
+                # If we're already inside a running event loop, run MCP loading in a separate thread.
+                try:
+                    asyncio.get_running_loop()
+                    result_holder: dict[str, Any] = {"tools": {}, "error": None}
+
+                    def _loader_runner() -> None:
+                        try:
+                            result_holder["tools"] = asyncio.run(load_mcp_tools())
+                        except Exception as exc:  # noqa: BLE001
+                            result_holder["error"] = exc
+
+                    runner = threading.Thread(target=_loader_runner, daemon=True)
+                    runner.start()
+                    runner.join(timeout=20)
+
+                    if runner.is_alive():
+                        self.logger.warning("MCP tool loading timed out")
+                        self._mcp_tools = {}
+                        return
+                    if result_holder["error"] is not None:
+                        raise result_holder["error"]
+
+                    self._mcp_tools = result_holder["tools"] or {}
+                    self.logger.debug("MCP tools loaded", extra={"tool_count": len(self._mcp_tools)})
+                    return
+                except RuntimeError:
+                    # No running loop in this thread; safe to use asyncio.run directly.
+                    self._mcp_tools = asyncio.run(load_mcp_tools())
+                    self.logger.debug("MCP tools loaded", extra={"tool_count": len(self._mcp_tools)})
+                    return
+            except Exception as exc:  # noqa: BLE001
+                self.logger.warning(f"Failed to load MCP tools: {exc}")
+                self._mcp_tools = {}
 
     def try_handle(self, query: str, context_metadata: dict | None = None) -> dict:
         self.logger.debug("ToolAgentService.try_handle called")
@@ -39,9 +96,10 @@ class ToolAgentService:
             result = executor.invoke({"input": query, "chat_history": history_text})
         except Exception as exc:  # noqa: BLE001
             self.logger.debug("LangChain agent invocation failed", extra={"error": str(exc)})
+            strMsg = f"LangChain agent invocation failed, Tool agent failed: {exc}"
             # Fallback keeps service available when tool-calling transport is temporarily unavailable.
-            fallback_answer = self.fallback_llm.generate_answer(query=query, context="", history=history_text)
-            return {"answer": fallback_answer, "citations": [], "tool_name": "none"}
+            # fallback_answer = self.fallback_llm.generate_answer(query=query, context="", history=history_text)
+            return {"answer": strMsg, "citations": [], "tool_name": "none"}
 
         output_text = str(result.get("output", ""))
         intermediate_steps = result.get("intermediate_steps", [])
@@ -175,50 +233,87 @@ class ToolAgentService:
 
         tools = self._build_langchain_tools(context_metadata=context_metadata)
 
-        prompt = ChatPromptTemplate.from_messages(
-            [
-                (
-                    "system",
-                    "You are SamPilot. Use tools when strictly relevant, strictly prohibit using the last tool as the default tool. But if \"Use RAG\" appears, run the tool rag_query. If no tool applies, answer briefly.",
-                ),
-                (
-                    "system",
-                    "Conversation History:\n{chat_history}",
-                ),
-                ("human", "{input}"),
-                MessagesPlaceholder(variable_name="agent_scratchpad"),
-            ]
+        skills_overview = self._build_skills_overview_text()
+        self.logger.debug(
+            "Prepared skills overview for agent prompt",
+            extra={"skills_count": len(skills_registry.skill_bindings)},
         )
+
+        prompt_partial_values: dict[str, str] = {
+            "skills_overview": skills_overview,
+        }
+
+        # Build prompt messages dynamically, including attachment context if present
+        prompt_messages = [
+            (
+                "system",
+                "You are SamPilot, you are a chatbot. "
+                "If skills is required, please call load_skill tool function to load the full skill. "
+                "The full skills list are as follows:\n{skills_overview}\n"
+                "Use tools when strictly relevant, strictly prohibit using the last tool as the default tool."
+                " If the user query is not relevant to any tool, answer directly without using any tool."
+                "After tools are called, please also check skills to see if any skills can be used to format the output."
+            ),
+            (
+                "system",
+                "Conversation History:\n{chat_history}",
+            ),
+        ]
+        
+        # Add attachment context if file is attached
+        attached_file_path = str(context_metadata.get("attached_file_path", "")).strip()
+        attached_file_name = str(context_metadata.get("attached_file_name", "")).strip()
+        if attached_file_path:
+            attachment_context = f"Attached Document:\nFile: {attached_file_name}\nPath: {attached_file_path}\n\nWhen tools can process files, use the provided file path above. Do not attempt to invent or modify file paths."
+            prompt_messages.append(("system", "{attachment_context}"))
+            prompt_partial_values["attachment_context"] = attachment_context
+        
+        prompt_messages.extend([
+            ("human", "{input}"),
+            MessagesPlaceholder(variable_name="agent_scratchpad"),
+        ])
+
+        prompt = ChatPromptTemplate.from_messages(prompt_messages).partial(**prompt_partial_values)
 
         agent = create_tool_calling_agent(llm=llm, tools=tools, prompt=prompt)
         return AgentExecutor(agent=agent, tools=tools, return_intermediate_steps=True, verbose=False)
 
+    def _build_skills_overview_text(self) -> str:
+        skill_rows = skills_registry.llm_router_skills()
+        if not skill_rows:
+            return "No skills available."
+
+        lines: list[str] = []
+        for index, row in enumerate(skill_rows, start=1):
+            name = str(row.get("name", "")).strip()
+            description = str(row.get("description", "")).strip()
+            if not name:
+                continue
+
+            if description:
+                lines.append(f"{index}. {name}: {description}")
+            else:
+                lines.append(f"{index}. {name}")
+
+        return "\n".join(lines) if lines else "No skills available."
+
     def _build_langchain_tools(self, context_metadata: dict[str, Any]) -> list:
+        # Ensure MCP tools are available even if initial startup loading failed transiently.
+        if not self._mcp_tools:
+            self._load_mcp_tools_sync()
+
         tools: list = []
-        for name, tool_obj in skills_registry.skills.items():
-            tools.append(tool_obj)
-            '''if name != "rag_query":
-                tools.append(tool_obj)
-                continue
-
-            base_rag_tool = skills_registry.get("rag_query")
-            if base_rag_tool is None:
-                continue
-
-            def invoke_rag(query: str, _base_rag_tool=base_rag_tool, _context_metadata=context_metadata) -> dict:
-                payload = {
-                    "query": query,
-                    "context_metadata": json.dumps(_context_metadata),
-                }
-                return _base_rag_tool.invoke(payload)
-
-            tools.append(
-                StructuredTool.from_function(
-                    name="rag_query",
-                    description="Product RAG query;Specific RAG query;RAG query",
-                    func=invoke_rag,
-                )
-            )'''
+        tools.append(get_current_gmt_time)
+        tools.append(get_weather_report)
+        tools.append(get_latest_hot_news)
+        tools.append(run_rag_query)
+        tools.append(load_skill)
+        
+        # Add MCP tools if available
+        if self._mcp_tools:
+            tools.extend(self._mcp_tools.values())
+            self.logger.debug(f"Added {len(self._mcp_tools)} MCP tools to agent")
+        
         return tools
 
     def _build_chat_history_text(self, context_metadata: dict[str, Any], max_messages: int = 12) -> str:

@@ -1,5 +1,7 @@
 import json
 import logging
+from langchain_core.tools import tool
+
 logger = logging.getLogger(__name__)
 
 
@@ -33,9 +35,9 @@ def _build_history_text(user_id: str, conversation_id: str, max_messages: int = 
             lines.append(f"Assistant: {content}")
     return "\n".join(lines)
 
-
+@tool("run_rag_query")
 def run_rag_query(query: str, context_metadata: str = "") -> dict:
-    """Run RAG query and return structured answer + citations."""
+    """Run RAG query and return structured answer + citations.Run RAG query with provided question and optional context metadata.|Use RAG"""
     logger.debug("run_rag_query called", extra={"query_len": len(query), "has_context_metadata": bool(context_metadata.strip())})
     query_text = query.strip()
     if not query_text:

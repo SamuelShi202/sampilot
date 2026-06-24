@@ -1,6 +1,6 @@
 import httpx
 import logging
-
+from langchain_core.tools import tool
 
 logger = logging.getLogger(__name__)
 
@@ -48,9 +48,9 @@ def _transport_suggestion(weather_text: str) -> str:
         return "Prefer public transport; avoid high-speed driving"
     return "Walking, bike, or public transport are all fine"
 
-
+@tool("get_weather_report")
 def get_weather_report(city_name: str) -> str:
-    """Return weather, clothing suggestion, and way to go out for a city."""
+    """Return weather, clothing suggestion, and way to go out for a city.Current weather|Return weather report by city name including clothes and go-out suggestion"""
     city = city_name.strip()
     logger.debug("get_weather_report called", extra={"city": city})
     if not city:

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from langchain_core.tools import StructuredTool, Tool
-
+from langchain_core.tools import tool
 
 DEFAULT_DESCRIPTIONS = {
     "current_gmt_time": "Return current GMT time/date in format GMT:YYYY-MM-DD HH:mm:ss",
@@ -13,29 +13,27 @@ DEFAULT_DESCRIPTIONS = {
     "rag_query": "Run RAG retrieval and answer generation. Input query and optional context_metadata json.",
 }
 
-DEFAULT_BINDINGS = {
-    "current_gmt_time": {
-        "module": "app.tools.datetime_tool",
-        "function": "get_current_gmt_time",
-        "tool_type": "text",
-    },
-    "current_weather": {
-        "module": "app.tools.weather_tool",
-        "function": "get_weather_report",
-        "tool_type": "structured",
-    },
-    "latest_hot_news": {
-        "module": "app.tools.news_tool",
-        "function": "get_latest_hot_news",
-        "tool_type": "text",
-    },
-    "rag_query": {
-        "module": "app.tools.rag_tool",
-        "function": "run_rag_query",
-        "tool_type": "structured",
-    },
-}
-
+@tool("load_skill")
+def load_skill(skill_name: str) -> str:
+    """Call this function to load the whole skill when needed. Pass the skill name, optional values: formaturloutput. After calling, returns the complete rules, tool list, and workflow of the skill"""
+    # Read the complete SKILL.md content
+    # Try subdirectory structure first (skills/skill_name/SKILL.md)
+    print("load_skill called with full skill_name:", skill_name)
+    skills_root = Path(__file__).resolve().parents[1] / "skills"
+    full_md = skills_root / skill_name / "SKILL.md"
+    
+    if not full_md.exists():
+        # Fallback: try legacy flat structure (skills/skill_name.md)
+        full_md = skills_root / f"{skill_name}.md"
+    
+    if not full_md.exists():
+        available = [item.name for item in skills_root.iterdir() if item.is_dir()]
+        return f"Error: Skill '{skill_name}' does not exist. Available skills: {', '.join(available) if available else 'none'}"
+    
+    full_md_content = full_md.read_text(encoding="utf-8")
+    # Append a tip: after loading, all tools under this skill can be used
+    extra_tip = f"\n[Tip]Skill '{skill_name}' has been loaded."
+    return full_md_content + extra_tip
 
 class SkillsRegistry:
     def __init__(self) -> None:
@@ -68,28 +66,32 @@ class SkillsRegistry:
             skill_doc = self._find_skill_doc(skill_dir)
             if skill_doc is None:
                 self.load_errors.append(f"{skill_name}: missing SKILL.md (or SKILLS.md)")
+                self.discovered_skills.remove(skill_name)
+                self.logger.debug("Skill document not found", extra={"skill_name": skill_name})
                 continue
 
             config = self._read_skill_config(skill_doc=skill_doc, skill_name=skill_name)
             if config is None:
+                self.discovered_skills.remove(skill_name)
                 self.logger.debug("Skill config skipped", extra={"skill_name": skill_name})
                 continue
+            '''''
             try:
                 tool_obj = self._build_tool(config)
             except Exception as exc:  # noqa: BLE001
                 self.load_errors.append(f"{skill_name}: {exc}")
                 self.logger.debug("Skill build failed", extra={"skill_name": skill_name, "error": str(exc)})
                 continue
+            '''
 
             registry_name = str(config["skill_name"])
-            self._register(registry_name, tool_obj)
+            #self._register(registry_name, tool_obj)
             self.skill_bindings[registry_name] = {
                 "name": config["skill_name"],
-                "module": config["module"],
-                "function": config["function"],
-                "tool_type": config["tool_type"],
                 "description": config["description"],
             }
+            
+            self.skills = self.skill_bindings
 
         self.loaded = len(self.load_errors) == 0
         self.logger.debug("SkillsRegistry.load_skills finished", extra={"loaded": self.loaded, "skill_count": len(self.skills), "errors": self.load_errors})
@@ -108,7 +110,6 @@ class SkillsRegistry:
         return name.strip().lower().replace("-", "_").replace(" ", "_")
 
     def _read_skill_config(self, skill_doc: Path, skill_name: str) -> dict | None:
-        fallback_description = DEFAULT_DESCRIPTIONS.get(skill_name, skill_name)
         try:
             text = skill_doc.read_text(encoding="utf-8").strip()
         except Exception:  # noqa: BLE001
@@ -123,24 +124,10 @@ class SkillsRegistry:
         raw_skill_name = mapping.get("name") or mapping.get("skill_name") or skill_name
         normalized_skill_name = self._normalize_skill_name(raw_skill_name)
 
-        binding = DEFAULT_BINDINGS.get(normalized_skill_name, {})
-        module = mapping.get("module") or binding.get("module", "")
-        function = mapping.get("function") or binding.get("function", "")
-        tool_type = str(mapping.get("tool_type") or binding.get("tool_type") or "text").lower()
-        description = mapping.get("description", fallback_description)
-
-        if not module or not function:
-            self.load_errors.append(f"{skill_name}: {skill_doc.name} must define module/function or use a known built-in skill name")
-            return None
-        if tool_type not in {"text", "structured"}:
-            self.load_errors.append(f"{skill_name}: unsupported tool_type {tool_type}")
-            return None
+        description = mapping.get("description")
 
         return {
             "skill_name": normalized_skill_name,
-            "module": module,
-            "function": function,
-            "tool_type": tool_type,
             "description": description,
         }
 
@@ -156,7 +143,7 @@ class SkillsRegistry:
                 key, value = line.split(":", 1)
                 key = key.strip().lower()
                 value = value.strip().strip('"').strip("'")
-                if key in {"name", "description", "skill_name", "module", "function", "tool_type"}:
+                if key in {"name", "description"}:
                     mapping[key] = value
             return mapping
 
@@ -169,7 +156,7 @@ class SkillsRegistry:
             key, value = line.split(":", 1)
             key = key.strip().lower()
             value = value.strip().strip('"').strip("'")
-            if key in {"name", "description", "skill_name", "module", "function", "tool_type"}:
+            if key in {"name", "description"}:
                 mapping[key] = value
         return mapping
 

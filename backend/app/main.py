@@ -5,9 +5,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1.routers import auth, chat, conversations, documents, health
+from app.api.v1.routers import auth, catalog, chat, conversations, documents, health
 from app.core.config import settings
 from app.core.logging_utils import setup_logging
+from app.services.mcp_tools_load_execute import get_cached_mcp_tools, load_mcp_tools
 from app.services.skills_registry import skills_registry
 
 setup_logging(settings.app_log_level)
@@ -31,6 +32,7 @@ app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["documents"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["chat"])
 app.include_router(conversations.router, prefix="/api/v1/conversations", tags=["conversations"])
+app.include_router(catalog.router, prefix="/api/v1", tags=["catalog"])
 
 
 @app.on_event("startup")
@@ -38,6 +40,21 @@ def startup_load_skills() -> None:
     logger.debug("Startup: loading skills registry")
     skills_registry.load_skills()
     logger.debug("Startup: skills loaded", extra={"diagnostics": skills_registry.diagnostics()})
+
+
+@app.on_event("startup")
+async def startup_load_mcp_tools() -> None:
+    logger.debug("Startup: loading MCP tools")
+    try:
+        tools = await load_mcp_tools()
+        logger.debug("Startup: MCP tools loaded", extra={"tool_count": len(tools), "tools": list(tools.keys())})
+    except Exception as exc:  # noqa: BLE001
+        # Keep startup non-fatal if MCP servers are temporarily unavailable.
+        cached = get_cached_mcp_tools()
+        logger.warning(
+            "Startup: MCP tool loading failed",
+            extra={"error": str(exc), "cached_tool_count": len(cached)},
+        )
 
 
 @app.exception_handler(HTTPException)

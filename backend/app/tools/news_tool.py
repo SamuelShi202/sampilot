@@ -1,13 +1,13 @@
 import re
 import httpx
 import logging
-
+from langchain_core.tools import tool
 
 logger = logging.getLogger(__name__)
 
-
+@tool("get_latest_hot_news")
 def get_latest_hot_news(_: str = "") -> str:
-    """Return latest 5 hot world news from China Daily with link and summary."""
+    """Return latest 5 hot world news from China Daily with link and summary.hot news|latest hot news|what is the latest hot news"""
     logger.debug("get_latest_hot_news called")
     try:
         with httpx.Client(timeout=15.0, follow_redirects=True) as client:

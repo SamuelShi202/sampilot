@@ -10,7 +10,8 @@ Current functions:
    4) RAG query (Upload PDF document first, for exampl, uploaded harry potter, 
       first ask who is harry potter, then answer is from LLM,
       then ask "Use RAG, who is harry potter", the answer will be from the uploaded document)
-
+   5) MCP tools to get all the URLs from the attached PDF, and validate its availability
+   6) Frontend input box add functions to upload PDF, select supported skills and tools.
 Future may have:
 1. Upload customized SKILLs
 2. Set automatical tasks
