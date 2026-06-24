@@ -29,16 +29,13 @@ def _is_url_network_available(url: str, timeout_seconds: float = 20.0) -> bool:
     for method in ("HEAD", "GET"):
         req = request.Request(url=url, headers=headers, method=method)
         try:
-            with request.urlopen(req, timeout=timeout_seconds) as response:
-                status = getattr(response, "status", None)
-                if status is None:
-                    return True
-                return 200 <= status < 400
-        except error.HTTPError as exc:
-            # Some servers do not support HEAD, so retry with GET.
-            if method == "HEAD" and exc.code in {405, 501}:
-                continue
-            return False
+            with request.urlopen(req, timeout=timeout_seconds):
+                # Reaching the server means the URL is network-accessible,
+                # regardless of the HTTP status code returned.
+                return True
+        except error.HTTPError:
+            # The server responded (even with an error status), so it is reachable.
+            return True
         except Exception:  # noqa: BLE001
             if method == "HEAD":
                 continue
@@ -53,7 +50,10 @@ def _normalize_url(url: str) -> str:
         return ""
 
     parts = urlsplit(cleaned)
-    if parts.scheme in {"http", "https"} and parts.netloc:
+    # A real public URL needs an http(s) scheme and a host with a dot (TLD).
+    # This drops extraction fragments such as "https://alb" left over when a
+    # long URL is wrapped across two lines, plus mailto:, tel:, ftp:, etc.
+    if parts.scheme in {"http", "https"} and parts.hostname and "." in parts.hostname:
         normalized_path = parts.path.rstrip("/")
         return urlunsplit(
             (
@@ -65,7 +65,25 @@ def _normalize_url(url: str) -> str:
             )
         )
 
-    return cleaned
+    return ""
+
+
+def _join_wrapped_urls(text: str) -> str:
+    """Rejoin http(s) URLs that PDF text extraction split across lines.
+
+    A long URL can be wrapped onto the next line with no trailing space. When a
+    line ends in the middle of a URL and the next line continues immediately
+    (no leading whitespace), the two fragments are merged so the full URL is
+    captured. Runs iteratively to handle URLs split across several lines.
+    """
+    pattern = re.compile(
+        r"(https?://[^\s<>()\[\]{}\"']+)\r?\n([^\s<>()\[\]{}\"']+)"
+    )
+    previous: str | None = None
+    while previous != text:
+        previous = text
+        text = pattern.sub(r"\1\2", text)
+    return text
 
 
 def _iter_text_urls(text: str) -> Iterable[str]:
@@ -102,7 +120,7 @@ def get_urls(file_path: str) -> dict[str, list[dict[str, str | bool]]]:
     seen_urls: set[str] = set()
 
     for page in reader.pages:
-        page_text = page.extract_text() or ""
+        page_text = _join_wrapped_urls(page.extract_text() or "")
         for url in _iter_text_urls(page_text):
             if url not in seen_urls:
                 seen_urls.add(url)
@@ -132,4 +150,5 @@ def get_urls_tool(file_path: str) -> dict[str, list[dict[str, str | bool]]]:
 if __name__ == "__main__":
     mcp.run()
     #response = get_urls("C:\\Users\\sashi\\29329-i00.pdf")
+    #response = get_urls("C:\\Users\\sashi\\A_Resume_Of_SamuelShi.pdf")
     #print(response)
